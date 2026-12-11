@@ -1,0 +1,7 @@
+{
+  "name": "mivlgu/webdev-backend",
+  "description": "Учебный PHP-бэкенд",
+  "require": {
+    "php": ">=8.3"
+  }
+}

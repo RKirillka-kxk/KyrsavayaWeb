@@ -1,0 +1,92 @@
+-- ============================================================
+--  АРМ администратора гостиницы: полная схема БД (SQLite)
+-- ============================================================
+
+PRAGMA foreign_keys = ON;
+
+-- ------------------------------------------------------------
+-- Пользователи: клиенты и администраторы
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS hotel_users (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  username      TEXT    NOT NULL UNIQUE,
+  password_hash TEXT    NOT NULL,
+  role          TEXT    NOT NULL DEFAULT 'user',   -- 'user' | 'admin'
+  created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+-- ------------------------------------------------------------
+-- Сессии (авторизация по токену)
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS hotel_sessions (
+  token      TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES hotel_users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- ------------------------------------------------------------
+-- Номера (тип хранится внутри номера, без справочника)
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS rooms (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  number   TEXT    NOT NULL UNIQUE,               -- '101', '202', ...
+  type     TEXT    NOT NULL,                      -- 'standart' | 'luxe' | 'family'
+  capacity INTEGER NOT NULL,                      -- число мест в номере
+  price    REAL    NOT NULL,                      -- цена за ночь
+  busy     INTEGER NOT NULL DEFAULT 0             -- 0 = свободен, 1 = занят (заселение)
+);
+
+-- ------------------------------------------------------------
+-- Гости: персональные данные, заполняются при бронировании.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS guests (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  full_name  TEXT NOT NULL,                       -- ФИО
+  passport   TEXT NOT NULL,                       -- серия и номер
+  phone      TEXT NOT NULL,
+  email      TEXT,
+  comment    TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(passport)
+);
+
+-- ------------------------------------------------------------
+-- Бронирования. Ссылки на гостей нет: все проживающие
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS bookings (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id        INTEGER NOT NULL REFERENCES hotel_users(id),  -- кто оформил бронь
+  room_id        INTEGER NOT NULL REFERENCES rooms(id),
+  check_in       TEXT    NOT NULL,                -- 'YYYY-MM-DD'
+  check_out      TEXT    NOT NULL,
+  guests_count   INTEGER NOT NULL,                 -- планируемое число гостей
+  total_price    REAL,                             -- снимок суммы на момент брони
+  status         TEXT    NOT NULL DEFAULT 'new',  -- new | confirmed | occupied |
+                                                   -- completed | rejected | cancelled
+  checked_in_at  TEXT,                             -- фактическое заселение
+  checked_out_at TEXT,                             -- фактическое выселение
+  created_at     TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+-- ------------------------------------------------------------
+-- Проживающие по брони (многие-ко-многим).
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS booking_guests (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  booking_id INTEGER NOT NULL REFERENCES bookings(id),
+  guest_id   INTEGER NOT NULL REFERENCES guests(id),
+  is_main    INTEGER NOT NULL DEFAULT 0 CHECK (is_main IN (0, 1)),  -- 1 = основной гость
+  added_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(booking_id, guest_id)
+);
+
+-- ------------------------------------------------------------
+-- Индексы для частых запросов
+-- ------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_bookings_user   ON bookings(user_id);
+CREATE INDEX IF NOT EXISTS idx_bookings_room   ON bookings(room_id);
+CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings(status);
+CREATE INDEX IF NOT EXISTS idx_bookings_out    ON bookings(check_out);
+CREATE INDEX IF NOT EXISTS idx_sessions_user   ON hotel_sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_bg_booking      ON booking_guests(booking_id);
+CREATE INDEX IF NOT EXISTS idx_bg_guest        ON booking_guests(guest_id);

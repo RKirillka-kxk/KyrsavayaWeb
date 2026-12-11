@@ -1,0 +1,20 @@
+# Node / Vite
+node_modules/
+frontend/src/kyrsach/dist/
+
+# PHP
+vendor/
+
+# База данных и данные
+backend/data/app.db
+*.db
+
+# Служебное
+.vs/
+.vscode/
+.idea/
+.DS_Store
+*.log
+.env
+
+*.tar

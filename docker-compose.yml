@@ -1,0 +1,22 @@
+# Образ загружается из файла: docker load -i mivlgu-webdev.tar
+name: mivlgu-webdev
+
+services:
+  web:
+    image: mivlgu-webdev:1.0
+    pull_policy: never
+    container_name: mivlgu-webdev
+    platform: linux/amd64
+    ports:
+      - "5173:5173"
+      - "8080:80"
+    volumes:
+      - ./backend:/var/www/html
+      - ./frontend:/var/www/frontend
+      - frontend_node_modules:/var/www/frontend/node_modules
+    environment:
+      TZ: Europe/Moscow
+    restart: unless-stopped
+
+volumes:
+  frontend_node_modules:
